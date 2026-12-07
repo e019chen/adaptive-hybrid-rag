@@ -1,7 +1,7 @@
 # QA machine specification
 
 All 500 answers in this directory (100 QASPER dev questions × 5 systems) were
-generated on the machine below on December 6, 2026, between 13:16 and 14:08 EST.
+generated on the machine below on December 6, 2026.
 Model-server fields are also recorded in the answer manifests
 (`answers/*-answers.manifest.json`, `model_identity`).
 
