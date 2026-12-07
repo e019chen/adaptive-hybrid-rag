@@ -417,6 +417,9 @@ compressed answer files and the frozen configuration are in
 `results/member3-qa-v1/`; see `qa-examples.md` for answers with their cited
 chunks and papers. SciFact has no reference answers and is evaluated for
 retrieval only.
+The QA hardware, OS, Ollama build and model are recorded in
+`results/member3-qa-v1/machine-spec.md`. Generation ran on an Apple M5 with 32 GB of memory,
+using Ollama 0.40.16 and `qwen3:8b` (Q4_K_M).
 
 ## Prepare generation inputs
 
