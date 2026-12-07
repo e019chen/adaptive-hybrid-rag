@@ -23,7 +23,7 @@
   "annotation_granularity": "document",
   "relevance_mapping": "qrels.doc_id -> documents.doc_id -> chunk_ids; chunks are not evidence labels",
   "query_selection": "all query IDs in the chosen upstream qrels split; no subsampling",
-  "experiment_policy": "upstream splits preserved; development/final roles await Member 4 agreement",
+  "experiment_policy": "upstream splits preserved; train for development, test for held-out retrieval evaluation",
   "counts": {
     "papers": 5183,
     "paragraphs": 5183,
