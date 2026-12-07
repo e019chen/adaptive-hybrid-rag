@@ -210,19 +210,18 @@ Member 4 owns document-level scoring; overlapping hits from one document must
 not count as distinct relevant documents.
 
 The archive contains no answer text, support/refute labels or sentence evidence;
-qrels must stay outside indexes and generation prompts. QASPER supplies the main
-QA references. SciFact generation can demonstrate cited claim/evidence responses,
-but QA scoring would require separately justified annotations and team agreement.
+qrels stay outside indexes and generation prompts. QASPER supplies the QA
+references; the final SciFact experiment evaluates retrieval only.
 
 All 1,109 claims belong to exactly one upstream qrels split; none are excluded
-or subsampled. **Pending Member 4 agreement:** use train for development and
-reserve test for final evaluation after settings freeze. BEIR has no dev split;
+or subsampled. The final experiments use train for development and test for
+held-out retrieval evaluation. BEIR has no dev split;
 disjoint query IDs alone do not establish semantic independence of claims.
 QASPER's held-out dev policy is unchanged.
 
 Two exact claim texts occur under different IDs in train/test, with the same
-relevant documents. They remain in the upstream populations; Member 4 should
-account for this limitation when agreeing on the experimental split policy.
+relevant documents. They remain in the upstream populations, and this text
+overlap is disclosed in the final report.
 
 `manifest.json` records the archive URL/hash, four ZIP member hashes, settings,
 population counts and output checksums. `queries_in_other_split` counts upstream
@@ -237,6 +236,10 @@ manifest copies:
 cp data/processed/scifact/train/manifest.json data/manifests/scifact-train.json
 cp data/processed/scifact/test/manifest.json data/manifests/scifact-test.json
 ```
+
+The tracked SciFact manifests record the finalized train/test roles. This
+metadata-only update preserves all source and dataset-file checksums; the baseline
+archive retains the manifests from the original experiment builds.
 
 ## Validation
 

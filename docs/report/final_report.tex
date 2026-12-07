@@ -239,6 +239,10 @@ exclude loading, warm-up, output writing, network and generation. Percentiles
 use one observation per query and the nearest-rank estimator; the table gives
 the median of each statistic across three complete trials.
 
+The separate QA experiment uses local Ollama 0.40.16 with the Q4\_K\_M
+quantization of Qwen3-8B, consistently recorded in all five answer manifests.
+Generation timings are reported separately from the M5 retrieval benchmark.
+
 \section{Evaluation and Analysis}
 \input{generated/retrieval.tex}
 \subsection{Retrieval Quality}
@@ -342,9 +346,11 @@ paper, \texttt{qasper:1912.08960:s8:p0} (F1 .24). Adaptive instead answers
 (3C)'' with \texttt{[C1]}, resolving to chunk
 \path{qasper:1702.03342:s0:p8:w180-o30:0-132} in
 \emph{Learning Concept Embeddings for Efficient Bag-of-Concepts Densification}.
-The supplied paragraph explicitly introduces the two models; the reference
-names CRC and 3C, and answer F1 is .64. Partial F1 reflects reference wording
-and token overlap rather than a binary correctness judgment.
+The supplied paragraph states, ``Our first model is the Concept Raw Context
+model (CRC)'' and ``Our second model is the Concept-Concept Context model
+(3C)''. The reference names CRC and 3C, and answer F1 is .64. Partial F1
+reflects reference wording and token overlap rather than a binary correctness
+judgment.
 
 \paragraph{Resolved citations can support the wrong answer.}
 For ``How is the effectiveness of this pipeline approach evaluated?'', the
@@ -435,7 +441,8 @@ Qwen3 Technical Report. \url{https://arxiv.org/abs/2505.09388}
 \section*{AI Usage Statement}
 We collaborated with Claude Code (Anthropic) and OpenAI Codex on coding,
 debugging, testing, documentation, and report preparation. AI-assisted
-development included implementation and revision of BM25 validation, RRF
+development included implementation and revision of dataset preparation and
+provenance validation, cited answer generation, BM25 validation, RRF
 fusion, reranking and adaptive-policy scripts, retrieval and QA scoring,
 timing and verification utilities, and regression tests; the README identifies
 the corresponding files. Outputs were checked through regression tests,

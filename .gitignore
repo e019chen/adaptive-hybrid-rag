@@ -14,3 +14,6 @@ __pycache__/
 /docs/report/*.aux
 /docs/report/*.log
 /docs/report/*.out
+
+# Local development handoff; final QA evidence is under results/member3-qa-v1/.
+/docs/qa_handoff.md

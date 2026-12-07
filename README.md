@@ -1,83 +1,42 @@
 # Adaptive Hybrid RAG
 
-Adaptive Hybrid RAG explores the trade-off between retrieval quality and latency
-in retrieval-augmented generation. The approach combines BM25 and dense retrieval
-using Reciprocal Rank Fusion (RRF), then uses confidence in the fused ranking to
-decide when to apply cross-encoder reranking.
+Adaptive Hybrid RAG explores the trade-off between retrieval quality and latency.
+It combines BM25 and BGE-M3 dense retrieval with Reciprocal Rank Fusion (RRF),
+then uses a confidence gate to decide whether to apply cross-encoder reranking.
+Qwen3 through Ollama generates answers with citations to retrieved chunks.
 
-## Final report and evaluation evidence
+- [Final report](docs/report/final_report.pdf) and [LaTeX source](docs/report/final_report.tex).
+- [Retrieval, QA and latency tables](results/member4-evaluation-v1/) and [verification audit](results/member4-evaluation-v1/audit.json).
+- [Data schemas and evidence mapping](docs/preprocessing.md); [reranking method and experiment details](docs/member3_reranking.md).
 
-The complete report source is [docs/report/final_report.tex](docs/report/final_report.tex).
-Build it with `bash docs/report/build.sh` (Tectonic and Python `pypdf` required;
-report-only Python dependencies are in `docs/report/requirements.txt`). The build
-checks the six-page main-text limit, excluding references and the AI statement.
-The source follows the `acmart` `sigconf,nonacm` format of our milestone. The
-instructor's read-only Overleaf link currently returns an error, so exact parity
-with that original template still requires confirmation.
+## Evaluation scope
 
-The final assembly audit is [results/member4-evaluation-v1/audit.json](results/member4-evaluation-v1/audit.json).
-It independently re-scores all ten held-out retrieval results and all five saved
-QA answer files, checks their workload and provenance, and reconciles the
-milestone BM25 train metrics. Numerical table inputs are `retrieval.csv`,
-`qa.csv`, and `latency.csv` in the same directory; the report consumes generated
-LaTeX tables in `docs/report/generated/`. The latency CSV copies saved M5
-aggregate measurements; it does not independently recompute percentiles from
-the unavailable raw M5 timing files. No model inference is needed for the audit.
+The five compared systems are BM25, dense, RRF, always-rerank and adaptive-rerank.
+All search the same prepared corpus within each benchmark, using chunks of up to
+180 whitespace-delimited words with 30 words of overlap within source paragraphs.
+Reference answers and relevance labels stay outside indexes and model inputs.
 
-To reproduce the audit without overwriting committed evidence:
+| Benchmark | Development | Held-out retrieval | End-to-end QA |
+|---|---|---|---|
+| QASPER v0.3 | Train: 2,593 questions, 1,836 eligible | Dev: 1,005 questions, 646 eligible | Same 100 eligible dev questions across all five systems |
+| BEIR-SciFact | Train: 809 claims | Test: all 300 claims | Retrieval only: document relevance judgments provide no reference answers |
 
-```bash
-evaluation_check_dir=$(mktemp -d /tmp/rag-evaluation.XXXXXX)
-python3 scripts/verify_final_evaluation.py \
-  --output-dir "$evaluation_check_dir/results" \
-  --table-dir "$evaluation_check_dir/tables"
-```
+QASPER retrieval is scored at source-paragraph level; SciFact at document level.
+QA uses maximum token F1 over answerable references, with failures and abstentions
+counting as zero. The report defines workload selection, exclusions, evidence
+matching and metrics; implementations and supporting artifacts are mapped below.
 
-The command reads matching prepared data and baseline runs from the included
-`handoff/member2-retrieval-v1.zip`, and decompresses reranking and QA artifacts
-only into a temporary directory. Original source artifacts remain unchanged.
-The old milestone evaluator, its three tests and six index/run/evaluation
-manifests were recovered unchanged from
-`origin/BM25` at `e09394476d7ce3093abedf72c8c4c9ca7be63ef0`.
-The historical float32 dense run itself is absent from that archive, so recovery
-of its summary is not a new independent dense inference/re-scoring result.
-The handed-off BM25 train run also differs in bytes from the original milestone
-manifest. Both scorers reproduce its historical quality metrics on that run;
-this does not reproduce the original timing measurements. Newly recomputed
-per-query records are saved as `milestone-bm25-per-query.jsonl.gz` in the audit
-directory, labeled as recomputed rather than recovered original output.
-The current final scorer is `evaluate_retrieval.py`; `eval_retrieval.py` is the
-separate historical QASPER evaluator. Its automatic nonpositive BM25 filtering
-is historical behavior, not the current general padding rule.
-
-The archive also contains historical documentation. Treat the current README,
-report and component references under `docs/` as authoritative; the embedded
-notes describe the archive's creation, not the final evaluation status. Keep
-the archive unchanged so its recorded checksums and evaluation inputs remain
-valid. For model-based reproduction, copy its `data/processed/`, index manifests
-under `data/indexes/`, and `runs/` into the matching repository directories;
-build complete indexes using the commands below. The offline audit reads the
-archive directly and needs no manual extraction.
-
-After building/reviewing the report, `python3 scripts/package_submission.py`
-creates a local `submission/` directory with the PDF, a code/evidence ZIP and a
-SHA-256 manifest. It includes the handed-off archive needed by the offline
-evaluation audit (under the course's 100 MB per-file limit). Use `--output-dir`
-with a fresh path for subsequent versions. Packaging includes local uncommitted
-source changes and records that fact; it does not create a Git commit or upload
-anything. `submission/` is Git-ignored to prevent archiving archives recursively.
-
-### Report-to-code and results index
+## Report-to-code and results index
 
 | Report component | Implementation and contribution | Saved evidence |
 |---|---|---|
-| Data and relevance matching (§2.1, §3.1–3.2) | `prepare_qasper.py`, `map_qasper_evidence.py`, `prepare_scifact.py`: our parsing, deterministic chunk/ID construction and annotation mapping; source datasets reused | `data/manifests/`, audit → `eligibility` |
-| BM25 baseline (§2.1) | `build_bm25_index.py`; `bm25_retrieve.py::top_ranked_documents`: our postings, standard BM25 scoring, validation and padding flags | Baseline runs/manifests in the handoff ZIP; `results/member4-evaluation-v1/retrieval.csv` |
+| Data and relevance matching (§2.1, §3.1–3.2) | `prepare_qasper.py`, `map_qasper_evidence.py`, `prepare_scifact.py`, `validate_prepared_data.py`: our parsing, deterministic chunks/IDs, annotation mapping and source/provenance validation; source datasets reused | `data/manifests/`, audit → `eligibility` |
+| BM25 baseline (§2.1) | `build_bm25_index.py`; `bm25_retrieve.py::top_ranked_documents`: our postings, standard BM25 scoring, validation and padding flags | Baseline runs/manifests in `handoff/member2-retrieval-v1.zip`; `results/member4-evaluation-v1/retrieval.csv` |
 | Dense baseline (§2.1) | `build_dense_index.py`, `dense_retrieve.py`: our indexing/retrieval wrapper and guards; pretrained BGE-M3, Sentence Transformers and FAISS reused | `results/member3-rerank-v1/dense-validation.json`, retrieval CSV |
-| RRF (§2.2) | `rrf_retrieve.py::fuse`, `verify_rrf_run.py`: our fusion and independent run checks; published RRF algorithm reused | Handoff ZIP rankings/manifests; retrieval CSV |
+| RRF (§2.2) | `rrf_retrieve.py::fuse`, `verify_rrf_run.py`: our fusion and independent run checks; published RRF algorithm reused | Baseline archive rankings/manifests; retrieval CSV |
 | Always/adaptive reranking (§2.2) | `rerank_candidates.py`, `apply_rerank.py::order` / `should_rerank`, `live_adaptive_rerank.py`: our pool/gate/integration; pretrained MS MARCO MiniLM cross-encoder reused | `results/member3-rerank-v1/rankings/`, `heldout-summary.json` |
 | Threshold selection and trade-off (§2.2, §4.3; Figure 2) | `analyze_rerank_dev.py`, `tune_rerank_policy.py`, `plot_rerank_tradeoff.py`: our train-only sweep, selection rule and plot | `dev-analysis.json`, `adaptive-policy*.json`, `train-tradeoff.pdf` |
-| Generation and provenance (§2.3, §4.4) | `prepare_generation_inputs.py`, `generate_answers.py`, `prompts/cited_qa_v1.txt`: our context packets, prompt and citation checks; Qwen3/Ollama reused | `results/member3-qa-v1/qa-freeze.json`, `workload-100.json`, `answers/`, `qa-examples.md` |
+| Generation and provenance (§2.3, §4.4) | `prepare_generation_inputs.py::select_context`, `generate_answers.py::validate_answer` / `check_freeze`, `prompts/cited_qa_v1.txt`: our context selection, prompt, citation and frozen-settings checks; Qwen3/Ollama reused | `results/member3-qa-v1/qa-freeze.json`, `workload-100.json`, `answers/`, `qa-examples.md` |
 | Retrieval metrics (§3.2, §4.1; Table 2) | `evaluate_retrieval.py::evaluate` / `score`; `verify_final_evaluation.py`: our scorer and final assembly audit | `results/member4-evaluation-v1/audit.json`, `retrieval.csv`; `heldout-per-query.jsonl.gz` |
 | QA metrics (§3.2, §4.4; Table 4) | `evaluate_qa.py::references` / `token_f1`; `summarize_member3_qa.py`: our normalization, reference/failure handling and paired analysis | `qa.csv`, `results/member3-qa-v1/qa-summary.json`, `qa-per-query.jsonl.gz` |
 | Timing (§3.3, §4.2; Table 3) | `benchmark_end_to_end.py`, `summarize_local_timing.py`: our per-query stage totals, nearest-rank summaries and trial aggregation | `latency.csv`, `results/member3-rerank-v1/end-to-end-{scifact-test,qasper-dev}.json` |
@@ -89,36 +48,54 @@ Implementation filenames in this table are under `scripts/` unless otherwise
 qualified. Unqualified reranking result files are under
 `results/member3-rerank-v1/`.
 
-### Responsibilities and attribution
+## Saved experiments and verification
 
-| Member | Component responsibility and handoff |
+| Evidence | Contents |
+|---|---|
+| `handoff/member2-retrieval-v1.zip` | Prepared data, baseline rankings and index/run manifests used by the final evaluation |
+| `results/member3-rerank-v1/` | Frozen gates, compressed rankings, retrieval/analysis results and M5 timing summaries |
+| `results/member3-qa-v1/` | Frozen workload/settings, compressed answers with exact context and source IDs, scores and examples |
+| `results/member4-evaluation-v1/` | Independent audit, per-query scores and CSV inputs for report tables |
+
+Re-score saved artifacts without downloading models or running inference:
+
+```bash
+evaluation_check_dir=$(mktemp -d /tmp/rag-evaluation.XXXXXX)
+python3 scripts/verify_final_evaluation.py \
+  --output-dir "$evaluation_check_dir/results" \
+  --table-dir "$evaluation_check_dir/tables"
+```
+
+The audit uses only the Python standard library, reads the baseline archive
+directly, and verifies ten held-out retrieval results and five QA outputs.
+Generated report tables are in `docs/report/generated/`.
+
+Interpretation limits:
+
+- QASPER train/dev share 58 exact question texts; SciFact train/test share 2.
+  Upstream populations are preserved. Baseline settings were confirmed after
+  held-out runs existed; adaptive thresholds were frozen before held-out scoring.
+- M5 timing uses rebuilt dense indexes whose rankings can differ from the quality
+  runs. Latency excludes generation and copies saved aggregate measurements;
+  the audit cannot recompute percentiles without the raw M5 timing records.
+- The QA workload and all answer/scoring files contain 100 questions. The frozen
+  configuration retains an earlier description saying “30-question”; actual IDs
+  are in `results/member3-qa-v1/workload-100.json`.
+
+Further provenance limits, including historical milestone reconstruction, are
+recorded in `results/member4-evaluation-v1/audit.json`. The final retrieval scorer
+is `evaluate_retrieval.py`; `eval_retrieval.py` is retained for the milestone
+comparison. Historical documentation inside the baseline archive describes its
+creation rather than the final experiment.
+
+## Contributions and attribution
+
+| Member | Contribution |
 |---|---|
 | Yu-An Chen | Data preparation, evidence/provenance mappings, generation packets and cited generator |
 | Wei-Po Lin | BM25, RRF, integration, baseline artifacts/timing and architecture; initial reranking scaffolding |
 | Siang-Yu Cheng | Dense validation, reviewed/extended reranking and gate selection, held-out runs/analysis; executed the final QA experiment with the shared generator/scorer |
 | You-Hsiang Tsai | Milestone evaluator and reconciliation, final evaluation acceptance, report tables/analysis and assembly |
-
-### Final scope and handoff limits
-
-- Primary comparison: BM25, dense, RRF, always-rerank and the shared adaptive gate;
-  benchmark-specific gates are secondary sensitivity results.
-- QASPER dev retrieval: 646 eligible of 1,005 questions; SciFact test: 300 of 300.
-  QA: the same 100 eligible QASPER dev questions per system. A stale limitation
-  string in the immutable QA freeze file says “30-question”; the frozen workload,
-  workload manifest and all actual answer/scoring files consistently contain 100.
-- M5 timing uses rebuilt dense indexes, whose rankings can differ from the quality
-  runs. Its adaptive totals are derived from measured per-query stages. Separate
-  live adaptive runs validate actual skipping. M1 and M5 stages are never added.
-- Required final actions outside this checkout: team review, original-template
-  confirmation, accessible Canvas code/repository submission, report upload and
-  receipts, and each member's individual team dynamics assessment.
-- Local full-suite check: 58 tests pass; two additional dense test modules cannot
-  load in the current system Python because FAISS/Sentence Transformers are not
-  installed. Install the main requirements in a Python 3.11 environment to run
-  those modules. The artifact re-scoring audit needs only the standard library.
-- Large generated data/index/model files stay Git-ignored. The download and
-  generation commands below provide regeneration instructions; staff need
-  repository access or a complete code ZIP with this README and compact evidence.
 
 ### AI usage
 
@@ -129,6 +106,7 @@ verification.
 
 | Code | Assistance |
 |---|---|
+| `scripts/prepare_scifact.py`, `scripts/validate_prepared_data.py`, `scripts/prepare_generation_inputs.py`, `scripts/generate_answers.py`, `prompts/cited_qa_v1.txt`; `tests/test_scifact_preparation.py`, `tests/test_data_validation.py`, `tests/test_generation_inputs.py`, `tests/test_answer_generation.py` | Written and revised substantially with OpenAI Codex; assistance also covered preprocessing documentation and README/report revisions |
 | `scripts/bm25_retrieve.py` validation logic, `scripts/rrf_retrieve.py`, `tests/test_bm25_pipeline.py`, `tests/test_rrf.py` | Substantial AI coding assistance |
 | `scripts/rerank_analysis.py`, `analyze_rerank_dev.py`, `verify_rerank_runs.py`, `bootstrap_rerank.py`, `benchmark_end_to_end.py`, `plot_rerank_tradeoff.py`, `summarize_member3_heldout.py`, `summarize_member3_qa.py`, `run_member3_*.sh`, `tests/test_member3_rerank.py`, `tests/test_dense_retrieve.py` | Written and revised substantially with Claude Code |
 | `scripts/verify_final_evaluation.py`, recovery of `scripts/eval_retrieval.py` and its manifests, `docs/report/final_report.tex` assembly | OpenAI Codex |
@@ -514,8 +492,8 @@ exit reports failures; interrupted runs have `complete: false`. Use a fresh
 output path to rerun. Gold/reference files are not read. Outputs remain Git-ignored.
 
 Development runs accept train only. Held-out/final generation requires
-`--phase final --freeze-config path/to/team-frozen.json`. The configuration binds
+`--phase final --freeze-config results/member3-qa-v1/qa-freeze.json`. The configuration binds
 dataset/split/workload, input hashes, selection/generation settings, model digest
 and each system's final ranking hash; see `check_freeze` in
-[`scripts/generate_answers.py`](scripts/generate_answers.py). Create that team
-configuration after agreement with Member 4 and receipt of final rankings.
+[`scripts/generate_answers.py`](scripts/generate_answers.py). That file records
+the final QA settings and ranking hashes for all five systems.
