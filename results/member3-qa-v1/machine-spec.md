@@ -1,12 +1,9 @@
 # QA machine specification
 
 All 500 answers in this directory (100 QASPER dev questions × 5 systems) were
-generated on one laptop on December 6, 2026. The answer files were written
-between 13:16 and 14:08 EST. The runtime-recorded fields come from the answer
-manifests (`answers/*-answers.manifest.json`, `model_identity`). The hardware and OS
-fields were read from the same machine on December 7, 2026. The OS was last updated
-on September 6, 2026, and Ollama 0.40.16 was installed on November 17, 2026, so both
-were unchanged during the run.
+generated on the machine below on December 6, 2026, between 13:16 and 14:08 EST.
+Model-server fields are also recorded in the answer manifests
+(`answers/*-answers.manifest.json`, `model_identity`).
 
 ## Hardware and OS
 
@@ -17,7 +14,7 @@ were unchanged during the run.
 | Memory | 32 GB unified memory |
 | OS | macOS 26.6.2 (build 25G83), arm64 |
 
-## Model server (recorded at run time)
+## Model server
 
 | Item | Value |
 |---|---|
@@ -26,8 +23,6 @@ were unchanged during the run.
 | Format | GGUF, 8.2B parameters, Q4_K_M quantization, model context length 40,960 |
 | Generation settings | temperature 0, seed 0, non-thinking, `num_ctx` 16384, `num_predict` 512, raw prompt, truncation/context shift disabled, timeout 180 s, one attempt (see `qa-freeze.json`) |
 | Client | Python 3.11.16; `scripts/generate_answers.py` (standard library only) |
-
-Ollama's CPU/GPU layer split was not recorded.
 
 ## Execution
 
